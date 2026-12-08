@@ -8,25 +8,40 @@
 # Optional parameters:
 # @raycast.icon 📝
 # @raycast.packageName MS Copilot
-# @raycast.description Improve writing
+# @raycast.description Improve selected text with Microsoft Copilot
+# @raycast.argument1 { "type": "text", "placeholder": "Text eingeben oder markieren" }
 
-#!/bin/bash
+set -euo pipefail
 
-SELECTED_TEXT="$1"
+SELECTED_TEXT="$(printf '%s' "${RAYCAST_SELECTED_TEXT:-}" | sed '/^[[:space:]]*$/d')"
 
-PROMPT="Nutze die selbe Sprache, wie der Original Text. Verbessere den Text. Nutze klare Sprache. Nutze Aufzählungen, wenn sinnvoll. Bleibe immer höflich. Versuche den "Ton" der Nachricht zu wahren: --- $SELECTED_TEXT"
+if [[ -z "$SELECTED_TEXT" ]]; then
+  osascript -e 'display notification "Kein Text ausgewählt." with title "CP Write"'
+  exit 1
+fi
 
-# PROMPT="${PROMPT//%0D/ }"
-# PROMPT="${PROMPT//%0d/ }"
-# PROMPT="${PROMPT//%0A/ }"
-# PROMPT="${PROMPT//%0a/ }"
-# PROMPT="${PROMPT//$'\r'/ }"
-# PROMPT="${PROMPT//$'\n'/ }"
-# echo "$PROMPT" | pbcopy
+PROMPT=$(cat <<EOF
+Nutze dieselbe Sprache wie der Originaltext.
 
-# ENCODED_PROMPT="$(printf '%s' "$PROMPT" | python3 -c 'import sys; from urllib.parse import quote; print(quote(sys.stdin.read(), safe=""))')" || {
-#   echo "Could not encode prompt for the Copilot URL." >&2
-#   exit 1
-# }
+Verbessere den Text:
+- Verwende klare und präzise Sprache.
+- Nutze Aufzählungen, wenn sie die Lesbarkeit verbessern.
+- Bleibe höflich und professionell.
+- Bewahre den ursprünglichen Ton der Nachricht.
+- Korrigiere Grammatik, Rechtschreibung und Stil.
 
-open "ms-copilot://chat?window=quickview&q=$PROMPT"
+WICHTIG:
+- Gib ausschließlich den überarbeiteten Text zurück.
+- Keine Einleitung.
+- Keine Erklärung.
+- Kein Markdown-Codeblock.
+
+Text:
+
+$SELECTED_TEXT
+EOF
+)
+
+ENCODED_PROMPT=$(printf '%s' "$PROMPT" | jq -sRr @uri)
+
+open "ms-copilot://chat?window=quickview&q=$ENCODED_PROMPT"
